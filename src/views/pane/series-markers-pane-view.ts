@@ -34,7 +34,7 @@ interface Offsets {
 	belowBar: number;
 }
 
-type MarkerPositions = Record<SeriesMarkerPosition, boolean>;
+type MarkerPositions = Record<Exclude<SeriesMarkerPosition, number>, boolean>;
 
 // eslint-disable-next-line max-params
 function fillSizeAndY(
@@ -55,6 +55,15 @@ function fillSizeAndY(
 	const shapeSize = calculateShapeHeight(timeScale.barSpacing()) * sizeMultiplier;
 	const halfSize = shapeSize / 2;
 	rendererItem.size = shapeSize;
+
+	// Numeric position = an exact price; place the marker at that price's Y coordinate.
+	if (isNumber(marker.position)) {
+		rendererItem.y = priceScale.priceToCoordinate(marker.position, firstValue);
+		if (rendererItem.text !== undefined) {
+			rendererItem.text.y = rendererItem.y + halfSize + shapeMargin + textHeight * (0.5 + Constants.TextMargin) as Coordinate;
+		}
+		return;
+	}
 
 	switch (marker.position) {
 		case 'inBar': {
@@ -160,7 +169,7 @@ export class SeriesMarkersPaneView implements IUpdatablePaneView {
 		if (this._markersPositions === null) {
 			this._markersPositions = this._series.indexedMarkers().reduce(
 				(acc: MarkerPositions, marker: InternalSeriesMarker<TimePointIndex>) => {
-					if (!acc[marker.position]) {
+					if (!isNumber(marker.position) && !acc[marker.position]) {
 						acc[marker.position] = true;
 					}
 					return acc;
